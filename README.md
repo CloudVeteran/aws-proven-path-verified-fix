@@ -1,4 +1,4 @@
-﻿# AWS Proven Attack Path to Verified Fix (Home Lab)
+# AWS Proven Attack Path to Verified Fix (Home Lab)
 
 A self-directed home lab built with Terraform, AWS, and GitHub Actions to demonstrate an automated **detect -> remediate -> verify** security loop across Infrastructure as Code (IaC), secret scanning, and live cloud posture checks.
 
@@ -32,6 +32,16 @@ Reproduce two common cloud security findings (an over-privileged IAM policy and 
 | **Checkov** | PASS |
 | **Gitleaks** | PASS (0 leaks) |
 | **Prowler** | PASS (0 High findings) |
+
+## Evidence
+
+Screenshots from the GitHub Actions runs, stored in the repository root:
+
+- [01-before-ci-summary.png](01-before-ci-summary.png): Before, CI Run #3 summary. Checkov, Gitleaks, and Prowler all failed on the intentional misconfigurations.
+- [02-before-checkov.png](02-before-checkov.png): Before, Checkov IaC scan log showing 9 failed checks on the wildcard IAM policy `aws_iam_policy.lab_overprivileged_policy`.
+- [03-before-gitleaks.png](03-before-gitleaks.png): Before, Gitleaks secret scan log showing 1 leak (`generic-api-key`) in `app/llm_config.env` line 4, with the value redacted.
+- [04-before-prowler-redacted.png](04-before-prowler-redacted.png): Before, Prowler AWS IAM scan log showing 1 High `FAIL` for `iam_customer_attached_policy_no_administrative_privileges`. Account identifiers are redacted.
+- [05-after-ci-summary.png](05-after-ci-summary.png): After, CI Run #4 summary. Checkov, Gitleaks, and Prowler all passed after the least-privilege remediation.
 
 ## Compliance Mapping
 
