@@ -12,6 +12,24 @@ provider "aws" {
   region = "us-east-1"
 }
 
+resource "aws_secretsmanager_secret" "lab_llm_api_key" {
+  # checkov:skip=CKV_AWS_149:Home lab uses AWS-managed key to avoid KMS CMK $1/mo charge
+  # checkov:skip=CKV2_AWS_57:Dummy lab secret torn down immediately after CI verification
+  name                    = "lab-llm-api-key-demo"
+  description             = "Dummy LLM API key stored in Secrets Manager for home lab remediation"
+  recovery_window_in_days = 0
+
+  tags = {
+    Project = "aws-proven-path-verified-fix"
+    Stage   = "after-remediation"
+  }
+}
+
+resource "aws_secretsmanager_secret_version" "lab_llm_api_key_value" {
+  secret_id     = aws_secretsmanager_secret.lab_llm_api_key.id
+  secret_string = jsonencode({ api_key = "dummy-placeholder-value-for-lab" })
+}
+
 resource "aws_iam_role" "lab_app_role" {
   name = "lab-llm-app-role"
 
@@ -30,22 +48,23 @@ resource "aws_iam_role" "lab_app_role" {
 
   tags = {
     Project = "aws-proven-path-verified-fix"
-    Stage   = "before-remediation"
+    Stage   = "after-remediation"
   }
 }
 
-# INTENTIONAL MISCONFIGURATION (BEFORE): Full wildcard admin permissions
-resource "aws_iam_policy" "lab_overprivileged_policy" {
-  name        = "lab-llm-app-policy"
-  description = "Intentional Before misconfig: overly permissive IAM policy"
+# REMEDIATION (AFTER): Least-privilege access to one specific secret only
+resource "aws_iam_policy" "lab_least_privilege_policy" {
+  name        = "lab-llm-app-least-privilege-policy"
+  description = "Least-privilege IAM policy scoped to reading one Secrets Manager secret"
 
   policy = jsonencode({
     Version = "2012-10-17"
     Statement = [
       {
+        Sid      = "ReadOnlySingleLabSecret"
         Effect   = "Allow"
-        Action   = "*"
-        Resource = "*"
+        Action   = ["secretsmanager:GetSecretValue"]
+        Resource = aws_secretsmanager_secret.lab_llm_api_key.arn
       }
     ]
   })
@@ -53,7 +72,7 @@ resource "aws_iam_policy" "lab_overprivileged_policy" {
 
 resource "aws_iam_role_policy_attachment" "lab_attach" {
   role       = aws_iam_role.lab_app_role.name
-  policy_arn = aws_iam_policy.lab_overprivileged_policy.arn
+  policy_arn = aws_iam_policy.lab_least_privilege_policy.arn
 }
 
 output "role_name" {
@@ -61,5 +80,9 @@ output "role_name" {
 }
 
 output "policy_name" {
-  value = aws_iam_policy.lab_overprivileged_policy.name
+  value = aws_iam_policy.lab_least_privilege_policy.name
+}
+
+output "secret_name" {
+  value = aws_secretsmanager_secret.lab_llm_api_key.name
 }
